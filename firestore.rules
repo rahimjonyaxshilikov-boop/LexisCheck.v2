@@ -1,0 +1,501 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all at top level
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Helper Functions
+    // -----------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTeacherCode(code) {
+      return code is string && code.size() >= 4 && code.size() <= 20 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidClassName(className) {
+      return className is string && className.matches('^(10|[5-9])-0[1-3]$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidNonNegativeNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isTeacherOwner(teacherId) {
+      return isEmailVerified() && isValidId(teacherId) && request.auth.uid == teacherId;
+    }
+
+    function parentTeacherExists(teacherId) {
+      return exists(/databases/$(database)/documents/teachers/$(teacherId));
+    }
+
+    function isMatchingTeacherCode(teacherId, teacherCode) {
+      return parentTeacherExists(teacherId) &&
+        get(/databases/$(database)/documents/teachers/$(teacherId)).data.teacherCode == teacherCode;
+    }
+
+    function isValidTeacherPrivateCreate(data, teacherId) {
+      return data.keys().hasOnly([
+        'uid',
+        'fullName',
+        'schoolName',
+        'teacherCode',
+        'email',
+        'testDurationMinutes',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasAll([
+        'uid',
+        'fullName',
+        'schoolName',
+        'teacherCode',
+        'email',
+        'testDurationMinutes',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.uid == teacherId &&
+      isValidString(data.fullName, 2, 80) &&
+      isValidString(data.schoolName, 2, 120) &&
+      isValidTeacherCode(data.teacherCode) &&
+      isValidString(data.email, 3, 150) &&
+      data.testDurationMinutes is int &&
+      data.testDurationMinutes >= 1 &&
+      data.testDurationMinutes <= 120 &&
+      data.createdAt == request.time &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidTeacherPrivateUpdate(data, existing, teacherId) {
+      return data.keys().hasOnly([
+        'uid',
+        'fullName',
+        'schoolName',
+        'teacherCode',
+        'email',
+        'testDurationMinutes',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.uid == teacherId &&
+      data.uid == existing.uid &&
+      data.teacherCode == existing.teacherCode &&
+      data.createdAt == existing.createdAt &&
+      data.updatedAt == request.time &&
+      data.diff(existing).affectedKeys().hasOnly([
+        'fullName',
+        'schoolName',
+        'email',
+        'testDurationMinutes',
+        'updatedAt'
+      ]) &&
+      isValidString(data.fullName, 2, 80) &&
+      isValidString(data.schoolName, 2, 120) &&
+      isValidString(data.email, 3, 150) &&
+      data.testDurationMinutes is int &&
+      data.testDurationMinutes >= 1 &&
+      data.testDurationMinutes <= 120;
+    }
+
+    function isValidTeacherDirectoryCreate(data, teacherCode) {
+      return data.keys().hasOnly([
+        'teacherCode',
+        'teacherId',
+        'teacherName',
+        'schoolName',
+        'testDurationMinutes',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasAll([
+        'teacherCode',
+        'teacherId',
+        'teacherName',
+        'schoolName',
+        'testDurationMinutes',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.teacherCode == teacherCode &&
+      isValidTeacherCode(teacherCode) &&
+      data.teacherId == request.auth.uid &&
+      isValidString(data.teacherName, 2, 80) &&
+      isValidString(data.schoolName, 2, 120) &&
+      data.testDurationMinutes is int &&
+      data.testDurationMinutes >= 1 &&
+      data.testDurationMinutes <= 120 &&
+      data.createdAt == request.time &&
+      data.updatedAt == request.time &&
+      isMatchingTeacherCode(request.auth.uid, teacherCode);
+    }
+
+    function isValidTeacherDirectoryUpdate(data, existing, teacherCode) {
+      return data.keys().hasOnly([
+        'teacherCode',
+        'teacherId',
+        'teacherName',
+        'schoolName',
+        'testDurationMinutes',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.teacherCode == teacherCode &&
+      data.teacherCode == existing.teacherCode &&
+      data.teacherId == request.auth.uid &&
+      data.teacherId == existing.teacherId &&
+      data.createdAt == existing.createdAt &&
+      data.updatedAt == request.time &&
+      data.diff(existing).affectedKeys().hasOnly([
+        'teacherName',
+        'schoolName',
+        'testDurationMinutes',
+        'updatedAt'
+      ]) &&
+      isValidString(data.teacherName, 2, 80) &&
+      isValidString(data.schoolName, 2, 120) &&
+      data.testDurationMinutes is int &&
+      data.testDurationMinutes >= 1 &&
+      data.testDurationMinutes <= 120;
+    }
+
+    function isValidTeacherStudentCreate(data, teacherId, studentId) {
+      return data.keys().hasOnly([
+        'id',
+        'teacherId',
+        'teacherCode',
+        'studentUid',
+        'fullName',
+        'className',
+        'totalPoints',
+        'completedUnitsCount',
+        'averagePercentage',
+        'attemptsCount',
+        'completedUnits',
+        'studiedUnits',
+        'attempts',
+        'cheatLogs',
+        'aiRecommendations',
+        'lastActiveAt',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasAll([
+        'id',
+        'teacherId',
+        'teacherCode',
+        'studentUid',
+        'fullName',
+        'className',
+        'totalPoints',
+        'completedUnitsCount',
+        'averagePercentage',
+        'attemptsCount',
+        'completedUnits',
+        'studiedUnits',
+        'attempts',
+        'cheatLogs',
+        'lastActiveAt',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.id == studentId &&
+      data.teacherId == teacherId &&
+      isValidId(data.studentUid) &&
+      isValidTeacherCode(data.teacherCode) &&
+      isValidString(data.fullName, 3, 80) &&
+      isValidClassName(data.className) &&
+      isValidNonNegativeNumber(data.totalPoints) &&
+      data.completedUnitsCount is int &&
+      data.completedUnitsCount >= 0 &&
+      data.completedUnitsCount <= 101 &&
+      data.averagePercentage is int &&
+      data.averagePercentage >= 0 &&
+      data.averagePercentage <= 100 &&
+      data.attemptsCount is int &&
+      data.attemptsCount >= 0 &&
+      data.completedUnits is list &&
+      data.studiedUnits is list &&
+      data.attempts is list &&
+      data.cheatLogs is list &&
+      (!('aiRecommendations' in data) || data.aiRecommendations is map) &&
+      data.lastActiveAt is timestamp &&
+      data.createdAt == request.time &&
+      data.updatedAt == request.time &&
+      isMatchingTeacherCode(teacherId, data.teacherCode);
+    }
+
+    function isValidTeacherStudentUpdate(data, existing, teacherId, studentId) {
+      return data.keys().hasOnly([
+        'id',
+        'teacherId',
+        'teacherCode',
+        'studentUid',
+        'fullName',
+        'className',
+        'totalPoints',
+        'completedUnitsCount',
+        'averagePercentage',
+        'attemptsCount',
+        'completedUnits',
+        'studiedUnits',
+        'attempts',
+        'cheatLogs',
+        'aiRecommendations',
+        'lastActiveAt',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.id == studentId &&
+      data.id == existing.id &&
+      data.teacherId == teacherId &&
+      data.teacherId == existing.teacherId &&
+      data.teacherCode == existing.teacherCode &&
+      data.studentUid == existing.studentUid &&
+      data.createdAt == existing.createdAt &&
+      data.updatedAt == request.time &&
+      data.diff(existing).affectedKeys().hasOnly([
+        'fullName',
+        'className',
+        'totalPoints',
+        'completedUnitsCount',
+        'averagePercentage',
+        'attemptsCount',
+        'completedUnits',
+        'studiedUnits',
+        'attempts',
+        'cheatLogs',
+        'aiRecommendations',
+        'lastActiveAt',
+        'updatedAt'
+      ]) &&
+      isValidString(data.fullName, 3, 80) &&
+      isValidClassName(data.className) &&
+      isValidNonNegativeNumber(data.totalPoints) &&
+      data.completedUnitsCount is int &&
+      data.completedUnitsCount >= 0 &&
+      data.completedUnitsCount <= 101 &&
+      data.averagePercentage is int &&
+      data.averagePercentage >= 0 &&
+      data.averagePercentage <= 100 &&
+      data.attemptsCount is int &&
+      data.attemptsCount >= 0 &&
+      data.completedUnits is list &&
+      data.studiedUnits is list &&
+      data.attempts is list &&
+      data.cheatLogs is list &&
+      (!('aiRecommendations' in data) || data.aiRecommendations is map) &&
+      data.lastActiveAt is timestamp;
+    }
+
+    function isValidLeaderboardCreate(data, entryId) {
+      return data.keys().hasOnly([
+        'entryId',
+        'ownerUid',
+        'teacherId',
+        'teacherCode',
+        'teacherName',
+        'fullName',
+        'className',
+        'totalPoints',
+        'completedUnitsCount',
+        'averagePercentage',
+        'attemptsCount',
+        'isPublic',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasAll([
+        'entryId',
+        'ownerUid',
+        'teacherId',
+        'teacherCode',
+        'teacherName',
+        'fullName',
+        'className',
+        'totalPoints',
+        'completedUnitsCount',
+        'averagePercentage',
+        'attemptsCount',
+        'isPublic',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.entryId == entryId &&
+      data.ownerUid == request.auth.uid &&
+      data.teacherId is string &&
+      data.teacherId.size() <= 128 &&
+      data.teacherCode is string &&
+      data.teacherCode.size() <= 20 &&
+      data.teacherName is string &&
+      data.teacherName.size() <= 80 &&
+      isValidString(data.fullName, 3, 80) &&
+      isValidClassName(data.className) &&
+      isValidNonNegativeNumber(data.totalPoints) &&
+      data.completedUnitsCount is int &&
+      data.completedUnitsCount >= 0 &&
+      data.completedUnitsCount <= 101 &&
+      data.averagePercentage is int &&
+      data.averagePercentage >= 0 &&
+      data.averagePercentage <= 100 &&
+      data.attemptsCount is int &&
+      data.attemptsCount >= 0 &&
+      data.isPublic is bool &&
+      data.createdAt == request.time &&
+      data.updatedAt == request.time;
+    }
+
+    function isValidLeaderboardUpdate(data, existing, entryId) {
+      return data.keys().hasOnly([
+        'entryId',
+        'ownerUid',
+        'teacherId',
+        'teacherCode',
+        'teacherName',
+        'fullName',
+        'className',
+        'totalPoints',
+        'completedUnitsCount',
+        'averagePercentage',
+        'attemptsCount',
+        'isPublic',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.entryId == entryId &&
+      data.entryId == existing.entryId &&
+      data.ownerUid == request.auth.uid &&
+      data.ownerUid == existing.ownerUid &&
+      data.createdAt == existing.createdAt &&
+      data.updatedAt == request.time &&
+      data.diff(existing).affectedKeys().hasOnly([
+        'teacherId',
+        'teacherCode',
+        'teacherName',
+        'fullName',
+        'className',
+        'totalPoints',
+        'completedUnitsCount',
+        'averagePercentage',
+        'attemptsCount',
+        'isPublic',
+        'updatedAt'
+      ]) &&
+      data.teacherId is string &&
+      data.teacherId.size() <= 128 &&
+      data.teacherCode is string &&
+      data.teacherCode.size() <= 20 &&
+      data.teacherName is string &&
+      data.teacherName.size() <= 80 &&
+      isValidString(data.fullName, 3, 80) &&
+      isValidClassName(data.className) &&
+      isValidNonNegativeNumber(data.totalPoints) &&
+      data.completedUnitsCount is int &&
+      data.completedUnitsCount >= 0 &&
+      data.completedUnitsCount <= 101 &&
+      data.averagePercentage is int &&
+      data.averagePercentage >= 0 &&
+      data.averagePercentage <= 100 &&
+      data.attemptsCount is int &&
+      data.attemptsCount >= 0 &&
+      data.isPublic is bool;
+    }
+
+    // -----------------------------------------------------------------------
+    // Connectivity Ping Document (Authenticated only, never open-read)
+    // -----------------------------------------------------------------------
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // -----------------------------------------------------------------------
+    // Strictly Private Teacher Profiles
+    // -----------------------------------------------------------------------
+    match /teachers/{teacherId} {
+      allow get, list: if isTeacherOwner(teacherId);
+      allow create: if isTeacherOwner(teacherId) &&
+        isValidTeacherPrivateCreate(request.resource.data, teacherId);
+      allow update: if isTeacherOwner(teacherId) &&
+        isValidTeacherPrivateUpdate(request.resource.data, resource.data, teacherId);
+      allow delete: if isTeacherOwner(teacherId);
+
+      // Strictly Teacher-Isolated Student Subcollection (zero get() in allow list!)
+      match /students/{studentId} {
+        allow get: if isValidId(studentId) && (
+          isTeacherOwner(teacherId) ||
+          (isEmailVerified() && resource.data.studentUid == request.auth.uid)
+        );
+        allow list: if isTeacherOwner(teacherId) ||
+          (isEmailVerified() && resource.data.studentUid == request.auth.uid);
+
+        allow create: if isEmailVerified() &&
+          isValidId(teacherId) &&
+          isValidId(studentId) &&
+          (request.auth.uid == teacherId || request.resource.data.studentUid == request.auth.uid) &&
+          isValidTeacherStudentCreate(request.resource.data, teacherId, studentId);
+
+        allow update: if isValidId(studentId) &&
+          (isTeacherOwner(teacherId) ||
+            (isEmailVerified() && resource.data.studentUid == request.auth.uid)) &&
+          isValidTeacherStudentUpdate(request.resource.data, resource.data, teacherId, studentId);
+
+        allow delete: if isValidId(studentId) && isTeacherOwner(teacherId);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Teacher Join-Code Directory (No PII; lookup by exact code only)
+    // -----------------------------------------------------------------------
+    match /teacherCodes/{teacherCode} {
+      allow get: if isValidTeacherCode(teacherCode);
+      allow list: if isEmailVerified() && resource.data.teacherId == request.auth.uid;
+      allow create: if isEmailVerified() &&
+        isValidTeacherCode(teacherCode) &&
+        isValidTeacherDirectoryCreate(request.resource.data, teacherCode);
+      allow update: if isEmailVerified() &&
+        isValidTeacherCode(teacherCode) &&
+        resource.data.teacherId == request.auth.uid &&
+        isValidTeacherDirectoryUpdate(request.resource.data, resource.data, teacherCode);
+      allow delete: if isEmailVerified() &&
+        isValidTeacherCode(teacherCode) &&
+        resource.data.teacherId == request.auth.uid;
+    }
+
+    // -----------------------------------------------------------------------
+    // Public Leaderboard (PII-free summary records only)
+    // -----------------------------------------------------------------------
+    match /leaderboard/{entryId} {
+      allow get, list: if resource.data.isPublic == true ||
+        (isEmailVerified() && resource.data.ownerUid == request.auth.uid);
+      allow create: if isEmailVerified() &&
+        isValidId(entryId) &&
+        isValidLeaderboardCreate(request.resource.data, entryId);
+      allow update: if isEmailVerified() &&
+        isValidId(entryId) &&
+        resource.data.ownerUid == request.auth.uid &&
+        isValidLeaderboardUpdate(request.resource.data, resource.data, entryId);
+      allow delete: if isEmailVerified() &&
+        isValidId(entryId) &&
+        resource.data.ownerUid == request.auth.uid;
+    }
+  }
+}

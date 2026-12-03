@@ -1,0 +1,316 @@
+{
+  "entities": {
+    "TeacherPrivateProfile": {
+      "title": "TeacherPrivateProfile",
+      "description": "Private profile and workspace settings belonging strictly to a single authenticated teacher.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "teacherCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "testDurationMinutes": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "schoolName",
+        "teacherCode",
+        "email",
+        "testDurationMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeacherPublicDirectory": {
+      "title": "TeacherPublicDirectory",
+      "description": "PII-free directory entry keyed by teacherCode so signed-in students can verify and join their own teacher.",
+      "type": "object",
+      "properties": {
+        "teacherCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "schoolName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "testDurationMinutes": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "teacherCode",
+        "teacherId",
+        "teacherName",
+        "schoolName",
+        "testDurationMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeacherStudentRecord": {
+      "title": "TeacherStudentRecord",
+      "description": "Student progress, test attempts, anti-cheat logs, and AI review cache strictly scoped under one teacher.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "className": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 10,
+          "pattern": "^(10|[5-9])-0[1-3]$"
+        },
+        "totalPoints": {
+          "type": "number"
+        },
+        "completedUnitsCount": {
+          "type": "integer"
+        },
+        "averagePercentage": {
+          "type": "integer"
+        },
+        "attemptsCount": {
+          "type": "integer"
+        },
+        "completedUnits": {
+          "type": "array"
+        },
+        "studiedUnits": {
+          "type": "array"
+        },
+        "attempts": {
+          "type": "array"
+        },
+        "cheatLogs": {
+          "type": "array"
+        },
+        "aiRecommendations": {
+          "type": "object"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "teacherId",
+        "teacherCode",
+        "studentUid",
+        "fullName",
+        "className",
+        "totalPoints",
+        "completedUnitsCount",
+        "averagePercentage",
+        "attemptsCount",
+        "completedUnits",
+        "studiedUnits",
+        "attempts",
+        "cheatLogs",
+        "lastActiveAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "PII-free public ranking summary for the Leaderboard view without private attempts, emails, or cheat logs.",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "teacherId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "teacherCode": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "teacherName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "className": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 10,
+          "pattern": "^(10|[5-9])-0[1-3]$"
+        },
+        "totalPoints": {
+          "type": "number"
+        },
+        "completedUnitsCount": {
+          "type": "integer"
+        },
+        "averagePercentage": {
+          "type": "integer"
+        },
+        "attemptsCount": {
+          "type": "integer"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "entryId",
+        "ownerUid",
+        "teacherId",
+        "teacherCode",
+        "teacherName",
+        "fullName",
+        "className",
+        "totalPoints",
+        "completedUnitsCount",
+        "averagePercentage",
+        "attemptsCount",
+        "isPublic",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/teachers/{teacherId}": {
+      "schema": {
+        "$ref": "#/entities/TeacherPrivateProfile"
+      },
+      "description": "Private teacher profile strictly readable and writable only by that teacher."
+    },
+    "/teacherCodes/{teacherCode}": {
+      "schema": {
+        "$ref": "#/entities/TeacherPublicDirectory"
+      },
+      "description": "Teacher join-code lookup directory without PII so students can join a specific teacher."
+    },
+    "/teachers/{teacherId}/students/{studentId}": {
+      "schema": {
+        "$ref": "#/entities/TeacherStudentRecord"
+      },
+      "description": "Teacher-isolated student test records, cheat logs, and AI recommendations."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
+      "description": "Publicly queryable PII-free student ranking entries for the Leaderboard view."
+    }
+  }
+}
