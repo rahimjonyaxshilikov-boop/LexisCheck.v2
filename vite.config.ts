@@ -79,6 +79,47 @@ export default defineConfig(() => {
         '@': path.resolve(import.meta.dirname, '.'),
       },
     },
+    build: {
+      chunkSizeWarningLimit: 600,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'firebase-vendor',
+                test: /node_modules[\\/](@firebase|firebase)/,
+                priority: 30,
+              },
+              {
+                name: 'react-vendor',
+                test: /node_modules[\\/](react|react-dom|scheduler)/,
+                priority: 25,
+              },
+              {
+                name: 'ui-vendor',
+                test: /node_modules[\\/](lucide-react|motion)/,
+                priority: 20,
+              },
+              {
+                name: 'units-part-1',
+                test: /src[\\/]data[\\/]units[\\/]units(?:1to5|6to10|11to15|16to20|21to25|26to30|31to35)\.ts$/,
+                priority: 15,
+              },
+              {
+                name: 'units-part-2',
+                test: /src[\\/]data[\\/]units[\\/]units(?:36to40|41to45|46to50|51to55|56to60|61to65|66to70)\.ts$/,
+                priority: 15,
+              },
+              {
+                name: 'units-part-3',
+                test: /src[\\/]data[\\/]units[\\/]units(?:71to75|76to80|81to85|86to90|91to95|96to101)\.ts$/,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
