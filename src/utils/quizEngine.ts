@@ -34,6 +34,9 @@ export function validateTestDurationMinutes(
 export const SCHOOL_GRADES = [5, 6, 7, 8, 9, 10] as const;
 export const SCHOOL_SECTIONS = ['01', '02', '03'] as const;
 
+export const CUSTOM_CLASS_REGEX =
+  /^(1[0-2]|[1-9])(?:-[0-9]{2}|[ -]*["'`]?[A-Za-z0-9]{1,10}["'`]?)$/;
+
 export function getAllSchoolClasses(): string[] {
   const classes: string[] = [];
   for (const grade of SCHOOL_GRADES) {
@@ -44,8 +47,22 @@ export function getAllSchoolClasses(): string[] {
   return classes;
 }
 
+export function normalizeSchoolClassName(rawClass: string): string {
+  return rawClass
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/[“”„‟]/g, '"')
+    .replace(/[‘’`ʻʼ]/g, "'");
+}
+
+export function isStandardSchoolClass(className: string): boolean {
+  return /^(5|6|7|8|9|10)-0[1-3]$/.test(normalizeSchoolClassName(className));
+}
+
 export function isValidSchoolClass(className: string): boolean {
-  return /^(5|6|7|8|9|10)-0[1-3]$/.test(className.trim());
+  const clean = normalizeSchoolClassName(className);
+  if (clean.length < 2 || clean.length > 20) return false;
+  return CUSTOM_CLASS_REGEX.test(clean);
 }
 
 export function normalizeComparableText(text: string): string {

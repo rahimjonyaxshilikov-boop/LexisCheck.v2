@@ -120,13 +120,106 @@ export function subscribeFirebaseAuth(cb: (user: User | null) => void): Unsubscr
   return onAuthStateChanged(auth, cb);
 }
 
-export async function signInWithGoogleFirebase(): Promise<User> {
-  const credential = await signInWithPopup(auth, googleProvider);
-  if (!credential.user.emailVerified) {
-    await signOut(auth);
-    throw new Error('Google hisobingizdagi email tasdiqlanmagan.');
+export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
+export const FIREBASE_AUTH_SETTINGS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
+
+export class FirebaseAuthClientError extends Error {
+  code: string;
+  hostname?: string;
+  settingsUrl?: string;
+
+  constructor(
+    message: string,
+    code: string,
+    options?: { hostname?: string; settingsUrl?: string },
+  ) {
+    super(message);
+    this.name = 'FirebaseAuthClientError';
+    this.code = code;
+    this.hostname = options?.hostname;
+    this.settingsUrl = options?.settingsUrl;
   }
-  return credential.user;
+}
+
+export function formatFirebaseAuthError(
+  error: unknown,
+  currentHostname?: string,
+): FirebaseAuthClientError {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : '';
+  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+  const detectedHost =
+    currentHostname ??
+    (typeof window !== 'undefined' ? window.location.hostname : '');
+
+  if (
+    code === 'auth/unauthorized-domain' ||
+    rawMessage.includes('auth/unauthorized-domain')
+  ) {
+    const hostLabel = detectedHost || 'joriy domen';
+    return new FirebaseAuthClientError(
+      `Google orqali kirish uchun "${hostLabel}" domeni Firebase Authentication (Authorized domains) ro'yxatiga qo'shilishi kerak. Shuningdek, yuqoridagi "Roʻyxatdan oʻtish" yoki "Kirish" boʻlimidan darhol foydalanishingiz mumkin.`,
+      'auth/unauthorized-domain',
+      {
+        hostname: detectedHost,
+        settingsUrl: FIREBASE_AUTH_SETTINGS_URL,
+      },
+    );
+  }
+
+  if (code === 'auth/popup-blocked') {
+    return new FirebaseAuthClientError(
+      "Brauzer qalqib chiquvchi oynani (popup) blokladi. Ruxsat bering yoki login/parol bilan kiring.",
+      code,
+    );
+  }
+
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return new FirebaseAuthClientError(
+      "Google kirish oynasi yopildi. Qayta urinib ko'ring.",
+      code,
+    );
+  }
+
+  if (code === 'auth/network-request-failed') {
+    return new FirebaseAuthClientError(
+      "Internet aloqasi bilan bog'liq xatolik. Qayta urinib ko'ring.",
+      code,
+    );
+  }
+
+  if (code === 'auth/operation-not-allowed') {
+    return new FirebaseAuthClientError(
+      "Firebase Google Sign-In usuli yoqilmagan. Yuqoridagi login/parol bo'limidan foydalaning.",
+      code,
+    );
+  }
+
+  return new FirebaseAuthClientError(
+    rawMessage || "Google orqali kirishda kutilmagan xatolik yuz berdi.",
+    code || 'auth/unknown',
+  );
+}
+
+export async function signInWithGoogleFirebase(): Promise<User> {
+  try {
+    const credential = await signInWithPopup(auth, googleProvider);
+    if (!credential.user.emailVerified) {
+      await signOut(auth);
+      throw new FirebaseAuthClientError(
+        'Google hisobingizdagi email tasdiqlanmagan.',
+        'auth/email-not-verified',
+      );
+    }
+    return credential.user;
+  } catch (error) {
+    if (error instanceof FirebaseAuthClientError) {
+      throw error;
+    }
+    throw formatFirebaseAuthError(error);
+  }
 }
 
 export async function signOutFirebase(): Promise<void> {

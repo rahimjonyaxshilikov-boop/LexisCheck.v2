@@ -20,6 +20,9 @@ import { normalizeTeacherCode } from '../utils/leaderboard';
 import {
   DEFAULT_TEST_DURATION_MINUTES,
   formatCountdown,
+  isStandardSchoolClass,
+  isValidSchoolClass,
+  normalizeSchoolClassName,
   SCHOOL_GRADES,
   SCHOOL_SECTIONS,
   TOTAL_UNITS,
@@ -46,6 +49,8 @@ export function LoginScreen({
   const [fullName, setFullName] = useState('');
   const [selectedGrade, setSelectedGrade] = useState<number>(8);
   const [selectedSection, setSelectedSection] = useState<string>('03');
+  const [isCustomClass, setIsCustomClass] = useState(false);
+  const [customClassInput, setCustomClassInput] = useState('');
   const [teacherCodeInput, setTeacherCodeInput] = useState<string>(() =>
     normalizeTeacherCode(initialTeacherCode),
   );
@@ -57,7 +62,9 @@ export function LoginScreen({
   const [lookupMatch, setLookupMatch] = useState<StudentLookupResult | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
-  const selectedClass = `${selectedGrade}-${selectedSection}`;
+  const selectedClass = isCustomClass
+    ? normalizeSchoolClassName(customClassInput)
+    : `${selectedGrade}-${selectedSection}`;
   const normalizedCode = normalizeTeacherCode(teacherCodeInput);
 
   const trimmedName = fullName.trim().replace(/\s+/g, ' ');
@@ -138,11 +145,17 @@ export function LoginScreen({
     matchedName: string,
     matchedClass: string,
   ) {
-    const [gradeStr, secStr] = matchedClass.split('-');
-    const gradeNum = Number(gradeStr);
-    if (Number.isInteger(gradeNum) && secStr) {
-      setSelectedGrade(gradeNum);
-      setSelectedSection(secStr);
+    if (isStandardSchoolClass(matchedClass)) {
+      const [gradeStr, secStr] = matchedClass.split('-');
+      const gradeNum = Number(gradeStr);
+      if (Number.isInteger(gradeNum) && secStr) {
+        setIsCustomClass(false);
+        setSelectedGrade(gradeNum);
+        setSelectedSection(secStr);
+      }
+    } else {
+      setIsCustomClass(true);
+      setCustomClassInput(matchedClass);
     }
     setError(null);
     setSuggestedFixName(null);
@@ -165,6 +178,13 @@ export function LoginScreen({
     if (!nameCheck.ok) {
       setError(nameCheck.error);
       setSuggestedFixName(nameCheck.suggestedName ?? null);
+      return;
+    }
+
+    if (!isValidSchoolClass(selectedClass)) {
+      setError(
+        'Sinfni toʻgʻri kiriting (masalan: 6-02, 8-"D" yoki 11-A).',
+      );
       return;
     }
 
@@ -314,19 +334,20 @@ export function LoginScreen({
                     Sinfni tanlang
                   </span>
                   <span className="font-mono-tabular text-sm font-semibold text-indigo-600 dark:text-indigo-300">
-                    Tanlangan: {selectedClass}
+                    Tanlangan: {selectedClass || 'kiritilmagan'}
                   </span>
                 </div>
 
                 {/* Grade 5 - 10 selector */}
                 <div className="mt-2.5 grid grid-cols-6 gap-2" role="group" aria-label="Sinf raqami">
                   {SCHOOL_GRADES.map((grade) => {
-                    const active = selectedGrade === grade;
+                    const active = !isCustomClass && selectedGrade === grade;
                     return (
                       <button
                         key={grade}
                         type="button"
                         onClick={() => {
+                          setIsCustomClass(false);
                           setSelectedGrade(grade);
                           if (error) setError(null);
                           if (suggestedFixName) setSuggestedFixName(null);
@@ -343,15 +364,16 @@ export function LoginScreen({
                   })}
                 </div>
 
-                {/* Section 01 - 03 selector */}
-                <div className="mt-2.5 grid grid-cols-3 gap-2" role="group" aria-label="Sinf guruhi">
+                {/* Section 01 - 03 + Boshqa selector */}
+                <div className="mt-2.5 grid grid-cols-4 gap-2" role="group" aria-label="Sinf guruhi">
                   {SCHOOL_SECTIONS.map((sec) => {
-                    const active = selectedSection === sec;
+                    const active = !isCustomClass && selectedSection === sec;
                     return (
                       <button
                         key={sec}
                         type="button"
                         onClick={() => {
+                          setIsCustomClass(false);
                           setSelectedSection(sec);
                           if (error) setError(null);
                           if (suggestedFixName) setSuggestedFixName(null);
@@ -366,7 +388,53 @@ export function LoginScreen({
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    data-testid="class-other-btn"
+                    aria-pressed={isCustomClass}
+                    onClick={() => {
+                      setIsCustomClass(true);
+                      if (error) setError(null);
+                      if (suggestedFixName) setSuggestedFixName(null);
+                    }}
+                    className={`min-h-[44px] rounded-xl text-sm font-semibold transition-colors ${
+                      isCustomClass
+                        ? 'border border-indigo-600 bg-indigo-50 text-indigo-800 dark:border-indigo-400/70 dark:bg-indigo-500/20 dark:text-indigo-200'
+                        : 'gloss-btn-secondary text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    Boshqa
+                  </button>
                 </div>
+
+                {isCustomClass && (
+                  <div className="mt-2.5">
+                    <label
+                      htmlFor="student-custom-class"
+                      className="sr-only"
+                    >
+                      Boshqa sinf nomi
+                    </label>
+                    <input
+                      id="student-custom-class"
+                      data-testid="custom-class-input"
+                      type="text"
+                      maxLength={20}
+                      autoFocus
+                      value={customClassInput}
+                      onChange={(e) => {
+                        setCustomClassInput(e.target.value);
+                        if (error) setError(null);
+                        if (suggestedFixName) setSuggestedFixName(null);
+                      }}
+                      placeholder='Masalan: 8-"D", 9-B yoki 11-A'
+                      className="gloss-input block w-full rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-slate-100 dark:placeholder:text-slate-500"
+                    />
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Boshqa maktab yoki guruh sinfini kiriting (masalan: 8-&quot;D&quot;, 11-A, 6-04).
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div>

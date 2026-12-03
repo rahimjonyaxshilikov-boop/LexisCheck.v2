@@ -31,7 +31,13 @@ export function LeaderboardView({ student, onBack }: LeaderboardViewProps) {
   const [selectedClass, setSelectedClass] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const allClasses = useMemo(() => getAllSchoolClasses(), []);
+  const allClasses = useMemo(() => {
+    const merged = new Set(getAllSchoolClasses());
+    for (const entry of allEntries) {
+      if (entry.className) merged.add(entry.className);
+    }
+    return Array.from(merged);
+  }, [allEntries]);
 
   const loadLeaderboard = useCallback(async () => {
     setLoading(true);

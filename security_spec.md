@@ -8,7 +8,7 @@
    - Teacher `T_B` MUST NEVER read, list, update, delete, clear cheat logs, or modify AI recommendations for students under `/teachers/{T_A}/students/*`.
    - `/teachers/{teacherId}` has `allow get, list: if isTeacherOwner(teacherId)` (`request.auth.uid == teacherId`) so no teacher can enumerate or inspect another teacher's email or private workspace settings.
 3. **Student Scope & Teacher Code Binding**:
-   - Every student document under `/teachers/{teacherId}/students/{studentId}` must contain `id == studentId`, `teacherId == teacherId`, matching `teacherCode == get(/databases/$(database)/documents/teachers/$(teacherId)).data.teacherCode`, valid `className` matching `^(10|[5-9])-0[1-3]$`, and a valid `studentUid`.
+   - Every student document under `/teachers/{teacherId}/students/{studentId}` must contain `id == studentId`, `teacherId == teacherId`, matching `teacherCode == get(/databases/$(database)/documents/teachers/$(teacherId)).data.teacherCode`, valid `className` (2–20 chars matching `^(1[0-2]|[1-9])(-[0-9]{2}|[ -]*["'`]?[A-Za-z0-9]{1,10}["'`]?)$`, supporting both `6-02` and `8-"D"`), and a valid `studentUid`.
    - `id`, `teacherId`, `studentUid`, and `createdAt` are immutable after creation.
 4. **Teacher Code Directory Isolation**:
    - `/teacherCodes/{teacherCode}` only stores non-PII routing fields (`teacherCode`, `teacherId`, `teacherName`, `schoolName`, `testDurationMinutes`, `createdAt`, `updatedAt`).
@@ -52,7 +52,7 @@
    - *Expected*: `DENY` (`hasOnly(...)` rejects unexpected keys).
 8. **Invalid Class Name Injection**:
    - *Actor*: User creating `/teachers/teacher_a/students/s1` or `/leaderboard/s1` with `className: "99-99"` or `"<script>"`
-   - *Expected*: `DENY` (regex `^(10|[5-9])-0[1-3]$` fails).
+   - *Expected*: `DENY` (custom class regex fails).
 9. **Spoofed Timestamps**:
    - *Actor*: User creating `/teachers/teacher_a` with backdated `createdAt` or `updatedAt != request.time`
    - *Expected*: `DENY`.

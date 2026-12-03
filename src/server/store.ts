@@ -34,6 +34,7 @@ import {
   isValidSchoolClass,
   looksLikeUzbekSurname,
   normalizeComparableText,
+  normalizeSchoolClassName,
   normalizeStudentName,
   TOTAL_UNITS,
   validateStudentNameOrder,
@@ -450,13 +451,13 @@ export class AppStore {
     }
 
     const fullName = nameCheck.fullName;
-    const className = rawClass.trim();
+    const className = normalizeSchoolClassName(rawClass);
 
     if (!isValidSchoolClass(className)) {
       return {
         ok: false,
         code: 'INVALID_INPUT',
-        error: "Sinf noto'g'ri tanlangan. 5-01 dan 10-03 gacha bo'lgan sinflardan birini tanlang.",
+        error: "Sinf noto'g'ri kiritilgan. Ro'yxatdan tanlang yoki to'g'ri sinf yozing (masalan: 6-02, 8-\"D\", 11-A).",
       };
     }
 
@@ -609,7 +610,7 @@ export class AppStore {
       (s) => (s.teacherId ?? DEFAULT_TEACHER_ID) === targetTeacherId,
     );
 
-    const trimmedClass = rawClass?.trim();
+    const trimmedClass = rawClass ? normalizeSchoolClassName(rawClass) : undefined;
     const targetExact = normalizeComparableText(fullName);
     const targetBag = normalizeComparableText(fullName).split(' ').filter(Boolean).sort().join('|');
 

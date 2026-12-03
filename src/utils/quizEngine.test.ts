@@ -9,9 +9,11 @@ import {
   getAllSchoolClasses,
   getStudentMasteryRank,
   gradeQuiz,
+  isStandardSchoolClass,
   isValidSchoolClass,
   looksLikeUzbekSurname,
   normalizeComparableText,
+  normalizeSchoolClassName,
   normalizeStudentName,
   prepareShuffledQuiz,
   TEST_DURATION_SECONDS,
@@ -29,14 +31,26 @@ test('getAllSchoolClasses generates 18 classes from 5-01 to 10-03', () => {
   assert.ok(classes.includes('8-03'));
 });
 
-test('isValidSchoolClass validates 5-10 with 01-03 sections only', () => {
+test('isValidSchoolClass validates standard 5-01..10-03 and custom school classes like 8-"D"', () => {
+  assert.equal(isStandardSchoolClass('8-03'), true);
+  assert.equal(isStandardSchoolClass('6-02'), true);
+  assert.equal(isStandardSchoolClass('8-"D"'), false);
+
   assert.equal(isValidSchoolClass('8-03'), true);
   assert.equal(isValidSchoolClass('10-01'), true);
-  assert.equal(isValidSchoolClass('5-02'), true);
-  assert.equal(isValidSchoolClass('4-01'), false);
-  assert.equal(isValidSchoolClass('11-01'), false);
-  assert.equal(isValidSchoolClass('8-04'), false);
-  assert.equal(isValidSchoolClass('8A'), false);
+  assert.equal(isValidSchoolClass('6-02'), true);
+  assert.equal(isValidSchoolClass('8-"D"'), true);
+  assert.equal(isValidSchoolClass('8-D'), true);
+  assert.equal(isValidSchoolClass('11-A'), true);
+  assert.equal(isValidSchoolClass('8-04'), true);
+  assert.equal(isValidSchoolClass('8A'), true);
+  assert.equal(normalizeSchoolClassName('  8-“D”  '), '8-"D"');
+
+  assert.equal(isValidSchoolClass(''), false);
+  assert.equal(isValidSchoolClass('8'), false);
+  assert.equal(isValidSchoolClass('13-A'), false);
+  assert.equal(isValidSchoolClass('<script>'), false);
+  assert.equal(isValidSchoolClass('11-very-long-invalid-class'), false);
 });
 
 test('student key normalization treats extra spaces, apostrophes, token order, and casing uniformly', () => {

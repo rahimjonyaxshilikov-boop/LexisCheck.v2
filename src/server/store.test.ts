@@ -507,3 +507,32 @@ test('multi-teacher registration enforces strict student data isolation and expo
     cleanup();
   }
 });
+
+test('students can join with custom school class names like 8-"D" and 11-A', () => {
+  const { store, cleanup } = createTempStore();
+  try {
+    const customEntry = store.enterStudent('Sardor Bekchanov', '8-"D"');
+    assert.equal(customEntry.ok, true);
+    if (!customEntry.ok) return;
+    assert.equal(customEntry.profile.className, '8-"D"');
+
+    const lookup = store.lookupStudent('Sardor Bekchanov', '8-“D”');
+    assert.equal(lookup.found, true);
+    if (lookup.found) {
+      assert.equal(lookup.exactClassMatch, true);
+      assert.equal(lookup.className, '8-"D"');
+    }
+
+    const eleventh = store.enterStudent('Dilnoza Xolmurodova', '11-A');
+    assert.equal(eleventh.ok, true);
+    if (eleventh.ok) {
+      assert.equal(eleventh.profile.className, '11-A');
+    }
+
+    const invalid = store.enterStudent('Sardor Bekchanov', '8');
+    assert.equal(invalid.ok, false);
+  } finally {
+    cleanup();
+  }
+});
+

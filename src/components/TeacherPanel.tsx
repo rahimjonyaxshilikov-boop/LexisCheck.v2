@@ -42,6 +42,7 @@ import {
   createFirebaseTeacherProfile,
   deleteFirebaseStudent,
   fetchFirebaseTeacherProfile,
+  FirebaseAuthClientError,
   signInWithGoogleFirebase,
   signOutFirebase,
   subscribeFirebaseAuth,
@@ -105,6 +106,11 @@ export function TeacherPanel({
   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [unauthorizedDomainInfo, setUnauthorizedDomainInfo] = useState<{
+    hostname: string;
+    settingsUrl: string;
+  } | null>(null);
+  const [domainCopied, setDomainCopied] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
   const [copiedFlag, setCopiedFlag] = useState<'code' | 'link' | null>(null);
 
@@ -138,7 +144,13 @@ export function TeacherPanel({
   const [timerSuccess, setTimerSuccess] = useState<string | null>(null);
   const [timerSubmitting, setTimerSubmitting] = useState(false);
 
-  const allClasses = useMemo(() => getAllSchoolClasses(), []);
+  const allClasses = useMemo(() => {
+    const merged = new Set(getAllSchoolClasses());
+    for (const s of students) {
+      if (s.className) merged.add(s.className);
+    }
+    return Array.from(merged);
+  }, [students]);
   const activeTeacher = firebaseProfile ?? teacherProfile;
   const isAuthenticated = Boolean(teacherToken || firebaseProfile);
 
@@ -269,15 +281,35 @@ export function TeacherPanel({
 
   async function handleGoogleSignIn() {
     setLoginError(null);
+    setUnauthorizedDomainInfo(null);
     setLoggingIn(true);
     try {
       await signInWithGoogleFirebase();
     } catch (err) {
+      if (
+        err instanceof FirebaseAuthClientError &&
+        err.code === 'auth/unauthorized-domain'
+      ) {
+        setUnauthorizedDomainInfo({
+          hostname: err.hostname || window.location.hostname,
+          settingsUrl: err.settingsUrl || '',
+        });
+      }
       setLoginError(
         err instanceof Error ? err.message : "Google orqali kirib bo'lmadi.",
       );
     } finally {
       setLoggingIn(false);
+    }
+  }
+
+  async function handleCopyUnauthorizedHost(hostname: string) {
+    try {
+      await navigator.clipboard.writeText(hostname);
+      setDomainCopied(true);
+      window.setTimeout(() => setDomainCopied(false), 1800);
+    } catch {
+      // Ignore clipboard denial
     }
   }
 
@@ -931,6 +963,52 @@ export function TeacherPanel({
             >
               <span>Google hisob bilan kirish / roʻyxatdan oʻtish</span>
             </button>
+
+            {unauthorizedDomainInfo && (
+              <div
+                role="alert"
+                data-testid="firebase-domain-guidance"
+                className="rounded-xl border border-amber-300/80 bg-amber-50/90 p-3 text-xs text-amber-950 dark:border-amber-500/40 dark:bg-amber-950/35 dark:text-amber-200"
+              >
+                <div className="font-semibold">
+                  Domen ruxsat etilmagan: <span className="font-mono-tabular">{unauthorizedDomainInfo.hostname}</span>
+                </div>
+                <p className="mt-1 leading-relaxed text-amber-900/90 dark:text-amber-200/90">
+                  Google Sign-In ishlashi uchun ushbu domenni Firebase Authentication → Settings → Authorized domains roʻyxatiga qoʻshing yoki yuqoridagi login/parol bilan roʻyxatdan oʻting.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyUnauthorizedHost(unauthorizedDomainInfo.hostname)}
+                    className="inline-flex min-h-[30px] items-center gap-1 rounded-lg border border-amber-400/70 bg-white px-2.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-400/35 dark:bg-amber-900/40 dark:text-amber-100"
+                  >
+                    {domainCopied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    <span>{domainCopied ? 'Domen nusxalandi!' : 'Domenni nusxalash'}</span>
+                  </button>
+                  {unauthorizedDomainInfo.settingsUrl && (
+                    <a
+                      href={unauthorizedDomainInfo.settingsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[30px] items-center rounded-lg border border-amber-400/70 bg-white px-2.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 dark:border-amber-400/35 dark:bg-amber-900/40 dark:text-amber-100"
+                    >
+                      Firebase sozlamasini ochish
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode('register');
+                      setLoginError(null);
+                      setUnauthorizedDomainInfo(null);
+                    }}
+                    className="inline-flex min-h-[30px] items-center rounded-lg bg-amber-600 px-2.5 text-[11px] font-semibold text-white hover:bg-amber-700 dark:bg-amber-400 dark:text-slate-950"
+                  >
+                    Login bilan roʻyxatdan oʻtish
+                  </button>
+                </div>
+              </div>
+            )}
 
             <button
               type="button"

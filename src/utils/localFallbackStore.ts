@@ -31,6 +31,7 @@ import {
   isValidSchoolClass,
   looksLikeUzbekSurname,
   normalizeComparableText,
+  normalizeSchoolClassName,
   normalizeStudentName,
   validateStudentNameOrder,
   validateTestDurationMinutes,
@@ -440,11 +441,11 @@ export function localEnterStudent(
   const storage = getStorage(customStorage);
   const db = loadDb(storage);
   const fullName = nameCheck.fullName;
-  const className = rawClass.trim();
+  const className = normalizeSchoolClassName(rawClass);
 
   if (!isValidSchoolClass(className)) {
     throw new LocalStudentEntryError(
-      "Sinf noto'g'ri tanlangan. 5-01 dan 10-03 gacha bo'lgan sinflardan birini tanlang.",
+      "Sinf noto'g'ri kiritilgan. Ro'yxatdan tanlang yoki to'g'ri sinf yozing (masalan: 6-02, 8-\"D\", 11-A).",
       'INVALID_INPUT',
     );
   }
@@ -586,7 +587,7 @@ export function localLookupStudent(
 
   const targetExact = normalizeComparableText(fullName);
   const targetBag = normalizeComparableText(fullName).split(' ').filter(Boolean).sort().join('|');
-  const trimmedClass = rawClass?.trim();
+  const trimmedClass = rawClass ? normalizeSchoolClassName(rawClass) : undefined;
 
   let match: StoredLocalStudent | undefined;
   let exactClassMatch = false;
